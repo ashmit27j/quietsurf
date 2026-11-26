@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 /**
  * End-to-end: load the real unpacked extension into Chromium and check the
  * things that are only true of the REAL manifest + REAL load mechanism —
@@ -180,8 +181,10 @@ test.describe('popup and options pages (step 6 progressive disclosure)', () => {
     await page.goto(await extensionUrl('options/options.html'));
     await page.waitForTimeout(600);
 
-    expect(await page.locator('.site-card').count(), 'one card per known pack').toBe(3);
+    expect(await page.locator('.site-card').count(), 'one card per known pack').toBe(4);
     expect(await page.locator('#master-toggle').isChecked()).toBe(true);
+    const manifestVersion = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url), 'utf8')).version;
+    expect(await page.locator('.qs-version').first().textContent(), 'version shown top-left').toBe(`v${manifestVersion}`);
     expect(errors).toEqual([]);
     await page.close();
   });

@@ -6,6 +6,9 @@
  * than the single-pack rendering this file used before step 6.
  */
 (async function () {
+  // Shown top-left so a user (or a bug report) can tell which build is
+  // running, e.g. a local unpacked copy vs. the Chrome Web Store release.
+  for (const el of document.querySelectorAll('.qs-version')) el.textContent = `v${chrome.runtime.getManifest().version}`;
   const QS = globalThis.QS;
   const packs = QS.storage.knownPacks();
   let cfg = await QS.storage.load();
@@ -27,9 +30,15 @@
   // (D16) whatever its stored mode says, so cards show the EFFECTIVE mode,
   // 'off', until it is granted — see popup.js for the bug this fixes (D21).
   const granted = {};
+  // packEnabled, not permissions.contains(): a broad <all_urls> grant from
+  // the popup's "Every site" switches covers every host but must not switch
+  // a site on by itself (D22).
   async function refreshGrants() {
+    const { origins = [] } = await chrome.permissions.getAll();
     for (const pack of packs) {
-      granted[pack.id] = await chrome.permissions.contains({ origins: pack.hosts });
+      granted[pack.id] = globalThis.QSBackground.packEnabled(
+        { id: pack.id, matches: pack.hosts }, new Set(origins), cfg.enabledSites || []
+      );
     }
   }
   await refreshGrants();
@@ -139,6 +148,8 @@
           if (m !== 'off' && !granted[pack.id]) {
             granted[pack.id] = await chrome.permissions.request({ origins: pack.hosts }).catch(() => false);
             if (!granted[pack.id]) return;
+            cfg.enabledSites = [...new Set([...(cfg.enabledSites || []), pack.id])];
+            await QS.storage.save({ enabledSites: cfg.enabledSites });
           }
           site.mode = m;
           await persistSites();

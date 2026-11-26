@@ -6,7 +6,7 @@
 </head>
 <body>
   <header class="bar">
-    <span class="hud">QuietSurf</span>
+    <span class="hud">QuietSurf <span class="faint qs-version"></span></span>
     <label class="sw" id="master-label" title="Turn QuietSurf off everywhere">
       <span class="hud sw-text" id="master-text">On</span>
       <input type="checkbox" id="master-toggle" aria-label="Enabled everywhere">
@@ -31,6 +31,28 @@
     <a id="request-pack" class="hud link" target="_blank" rel="noopener noreferrer">Request one on GitHub ↗</a>
   </div>
 
+  <section class="everywhere" aria-labelledby="everywhere-title">
+    <div class="ew-head">
+      <p class="hud" id="everywhere-title">Every site</p>
+      <p class="hud faint" id="everywhere-note"></p>
+    </div>
+    <label class="ew-row sw">
+      <span class="ew-text"><span class="ew-label">Sponsored</span><span class="ew-desc">Posts and results labelled Sponsored, Promoted or Ad</span></span>
+      <input type="checkbox" data-global="sponsored" aria-label="Hide sponsored content on every site">
+      <span class="sw-track"></span>
+    </label>
+    <label class="ew-row sw">
+      <span class="ew-text"><span class="ew-label">Ads</span><span class="ew-desc">Ad networks blocked, ad slots hidden</span></span>
+      <input type="checkbox" data-global="ads" aria-label="Block ads on every site">
+      <span class="sw-track"></span>
+    </label>
+    <label class="ew-row sw">
+      <span class="ew-text"><span class="ew-label">Pop-ups</span><span class="ew-desc">Stops click-anywhere ad windows and pop-unders</span></span>
+      <input type="checkbox" data-global="popups" aria-label="Block pop-ups on every site">
+      <span class="sw-track"></span>
+    </label>
+  </section>
+
   <footer class="bar foot">
     <button id="peek" type="button" class="btn">Peek 30s</button>
     <button id="open-options" type="button" class="btn ghost">Settings ↗</button>
@@ -41,6 +63,7 @@
   <script src="../packs/youtube.js"></script>
   <script src="../packs/reddit.js"></script>
   <script src="../packs/linkedin.js"></script>
+  <script src="../packs/x.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

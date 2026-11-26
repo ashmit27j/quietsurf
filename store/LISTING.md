@@ -92,13 +92,16 @@ are `optional_host_permissions`.
 
 | Field | Text |
 |---|---|
-| Single purpose | Hide user-selected distracting parts of supported sites' web interfaces (currently YouTube, Reddit and LinkedIn), per site and per user preference. |
+| Single purpose | Hide user-selected distracting parts of web pages — per-site distractions on supported sites (currently YouTube, Reddit, LinkedIn and X), and, only if the user opts in, sponsored content, ads and pop-ups on any site. |
 | `storage` | Stores the user's own toggle settings and selected mode, per site. No other data is stored. |
 | `scripting` | Lets a site's hiding rules start applying immediately after the user grants that site, instead of waiting for a tab reload or browser restart. Only used for sites the user has already been asked about and approved. |
 | `activeTab` | Lets the popup show the right view (mode picker vs. "no pack for this site") for whichever tab the user has open when they click the extension icon. Silent permission — no install-time prompt — and only active for that one tab while the popup is open. |
 | Optional host permission `*://*.youtube.com/*` | Requested only when the user turns on the YouTube pack. The extension modifies only the appearance of youtube.com pages. |
 | Optional host permission `*://*.reddit.com/*` | Requested only when the user turns on the Reddit pack. The extension modifies only the appearance of reddit.com pages. |
 | Optional host permission `*://*.linkedin.com/*` | Requested only when the user turns on the LinkedIn pack. The extension modifies only the appearance of linkedin.com pages. |
+| Optional host permission `*://*.x.com/*` | Requested only when the user turns on the X pack. The extension modifies only the appearance of x.com pages. |
+| `declarativeNetRequestWithHostAccess` | Blocks requests to a bundled, static list of ad-serving and pop-under domains, only when the user turns on the popup's "Ads" switch. The "WithHostAccess" form acts only on sites the user has granted, so it adds no install-time warning. Rules ship disabled. (D22) |
+| Optional host permission `<all_urls>` | Requested only when the user turns on one of the popup's "Every site" switches (Sponsored, Ads, Pop-ups). Used solely to hide elements labelled as sponsored, hide ad slots, block ad-network requests and refuse pop-under windows. Nothing is read out of pages or sent anywhere. (D22) |
 | Remote code | No. All code is included in the package. |
 | Data collection | None, in every category. |
 

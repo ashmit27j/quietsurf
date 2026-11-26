@@ -41,7 +41,8 @@ alternative was tried and rejected.**
 
 4. **Every site is opt-in.** `host_permissions` is empty; each pack's host
    lives in `optional_host_permissions` and is requested only the first time
-   the user turns that site on (D16). A pack is inert — no injection, no
+   the user turns that site on (D16). The popup's "Every site" switches ask
+   for `<all_urls>` the same way, only when first turned on (D22). A pack is inert — no injection, no
    effect — until its permission is granted. Adding a pack is not itself a
    permission change worth a user prompt at install; adding a *permission*
    (like `scripting` or `activeTab`, both already justified in D16) is, and
@@ -73,6 +74,10 @@ src/
     reddit.css
     linkedin.js           the LinkedIn pack — both of LinkedIn's feed DOMs; needs a signed-in audit (D18, D21)
     linkedin.css
+  global/                 the popup's opt-in "Every site" switches (D22) — neither core nor a pack
+    everywhere.js         sponsored-label detector + generic ad-slot CSS, isolated world, <all_urls>
+    popup-guard.js        window.open / overlay-link pop-under guard, MAIN world
+    rules/ads.json        static declarativeNetRequest ruleset (ships disabled)
   background/
     service-worker.js     keyboard commands + install defaults + permission sync. Stateless.
     pack-scripts.js       which files make up each pack, and (un)registers them via

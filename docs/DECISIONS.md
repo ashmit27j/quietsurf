@@ -527,3 +527,132 @@ in `src/ui/tokens.css`, `@import`ed by both pages. That is a plain relative
 CSS import with no build step (rule 3). No web fonts: an extension page
 fetching Google Fonts would be a network request (rule 5), so the stacks name
 Inter / Geist Mono first and fall back to local system fonts.
+
+## D22 — "Every site": sponsored, ad and pop-up blocking, opt-in
+
+**Asked for directly:** a switch at the bottom of the popup that hides
+sponsored content on *every* site, not just the three with packs, plus ad
+and pop-up blocking. This reverses SPEC.md's v1 non-goal ("anything that
+touches ads"); that line is updated to say so. The owner's call, recorded
+here so nobody "fixes" it back.
+
+**Also found while testing it live (2026-11, signed-in LinkedIn, YouTube):**
+- LinkedIn's promoted/suggested stamper never fired. Real feed items are
+  `mainFeed > div[data-virtualized-item] > div > div[data-display-contents]`;
+  D21's selector wanted `[data-display-contents]` as a *direct* child of
+  `mainFeed`, which never exists. Fixed to stamp the virtualized item.
+- On that DOM, news, follow suggestions, PYMK, unread badges, reaction counts,
+  the right rail and the chat dock all matched **zero** nodes (hashed classes,
+  UUID componentkeys). Rail modules are now found by heading text and stamped,
+  counts are bare-number leaves inside the action buttons, the badge is the
+  `span[data-color-scheme]` inside a "…new notifications" nav link, the rail
+  is `aside[aria-label="Aside"]`, and the chat dock lives in the OPEN shadow
+  root of `#interop-outlet`, so the pack injects its rule into that root.
+- YouTube hid ad renderers but not their grid cells (an empty card where the
+  ad was), had no companion/player-panel ad rules, and did nothing about
+  in-player video ads. Shorts in search now come wrapped in
+  `grid-shelf-view-model`, so hiding the lockups left an empty "Shorts" frame.
+- Reddit could not be tested: the browser automation used for this audit
+  refuses reddit.com. Its selectors stay `unverified` (D15/D21).
+
+### Shape
+
+Three switches, one grant. Turning any of them on asks for `<all_urls>` —
+a new entry in `optional_host_permissions`, so install still asks for
+nothing (rule 4 holds). Each switch drives one piece:
+
+| Switch | Piece | Where |
+|---|---|---|
+| Sponsored | Label detector: a short text leaf (or `aria-label`) whose *whole* text is "Sponsored", "Promoted", "Promoted by X", "Ad", "Paid partnership", or a localised form → climb to its card → stamp `data-qs-sponsored` → CSS hides it. Also forces every pack feature marked `ad: true` on, in any mode. | `src/global/everywhere.js` (isolated world) + `core/storage.js` `resolve()` |
+| Ads | A static declarativeNetRequest ruleset of ad-serving and pop-under domains, plus CSS for unmistakable ad-tech markup (AdSense, GPT, Taboola, Outbrain, AMP ads). | `src/global/rules/ads.json`, `everywhere.js` |
+| Pop-ups | Wraps `window.open` in the page's MAIN world; refuses a foreign window opened by a click on non-interactive content (the pop-under pattern), and a click on a full-viewport foreign `target=_blank` overlay. | `src/global/popup-guard.js` |
+
+**`src/global/` is neither core nor a pack.** Core still has zero site
+vocabulary (rule 1): the label words and ad-tech selectors are not any one
+site's, and core never loads this directory. A pack still owns its own
+site's ad selectors; the global switch only *forces them on* through a
+registry field (`ad: true`) that core reads generically.
+
+### How the card is chosen (the part that took two tries)
+
+First version: the *first* ancestor that looked like a list item. Verified
+live on LinkedIn that this picks the post's header row ("Acme · 600k
+followers · Promoted" sits among a few same-tag siblings) and hides only the
+header. Now: climb all the way, score each ancestor by how many same-tag
+siblings it has (+2 for article/listitem markup), keep the best, ties to the
+outer node — a feed entry sits among *many* siblings, a header row among a
+few. The climb stops at anything page-sized (> 2 screens tall, or full-width
+and > 1 screen), so a column-heading label ("Sponsored Results") can never
+take the organic results with it. `display: contents` wrappers (two deep on
+LinkedIn) are measured through. Verified live on LinkedIn (both promoted
+posts → their whole feed entries, nothing else) and Google search (the
+"Sponsored Result" block hidden, all 11 organic results kept).
+
+### Rejected alternatives
+
+- **Generic `:has-text()` CSS / procedural rules.** uBlock Origin refuses
+  generic procedural filters because matching text everywhere is expensive.
+  The detector keeps it bounded instead: one TreeWalker pass over text nodes
+  at load, then only subtrees a MutationObserver reports as added/changed,
+  throttled to 300 ms. This is the one sanctioned whole-document observer in
+  the codebase, and only while the Sponsored switch is on.
+- **`declarativeNetRequest` (plain).** Works without host access but carries
+  a "Block content on any page" install-time warning for every user, including
+  the ones who never touch the switch. `declarativeNetRequestWithHostAccess`
+  has no install warning and only acts where host access exists — i.e. after
+  the user granted `<all_urls>`. The ruleset ships `enabled: false`; the
+  service worker enables it per the switch and re-applies on startup/update
+  (an extension update resets rulesets to the manifest default).
+- **Remote filter lists (EasyList subscription).** A network request — rule 5.
+  The ruleset is bundled and changes only with a release.
+- **YouTube video ads by JSON-pruning the player response in the MAIN world**
+  (what uBO does). A permanent fight with YouTube's anti-adblock detection.
+  The pack instead acts on the player only while YouTube marks an ad as
+  showing (`.ad-showing`): mute, seek to the end, click Skip — rule 2's
+  "clicking player controls" case. Unverified: no ad was served during the
+  audit session.
+- **Granting `<all_urls>` switching every pack on.** Chrome resolves a pack's
+  own permission request as granted, *without adding that origin*, when
+  `<all_urls>` already covers it — so the grant alone can't say which sites
+  the user chose, and packs would all start in their stored default mode.
+  `enabledSites` in storage records the choice; `packEnabled()` in
+  `background/pack-scripts.js` is the single test both pages and the worker
+  use.
+- **Auto-revoking `<all_urls>` when all three switches go off.** It would
+  also silently disable any pack switched on under it. Instead every global
+  script is *unregistered* when its switch is off, so nothing injects; the
+  grant can be removed from chrome://extensions.
+
+### Costs
+
+- New permission `declarativeNetRequestWithHostAccess` (no install warning)
+  and new optional origin `<all_urls>` (Chrome's "read and change all your
+  data on all websites" prompt, shown only when a switch is first turned on).
+  `docs/PRIVACY.md` and `store/LISTING.md` updated in the same change.
+- False negatives by design: labels in shadow roots, split across nodes, or
+  drawn as images are not detected.
+
+## D23 — X (x.com) pack, built blind
+
+Asked for directly alongside D22. x.com redirects a signed-out session to
+its landing page (checked 2026-11), so — like LinkedIn in D18 — nothing
+could be audited live and every entry is `verified: 'needs-account'`.
+
+Selectors are X's own `data-testid` hooks (`cellInnerDiv`, `UserCell`,
+`trend`, `sidebarColumn`, `AppTabBar_*`, `app-text-transition-container`)
+and `aria-label`s, as used by the maintained filter lists for x.com. Hashed
+class names are never used. Promoted posts are found the LinkedIn way: the
+"Ad" label is text, so `markPromoted` stamps the post's whole timeline cell
+and CSS hides it; hiding the cell rather than the `<article>` leaves no gap
+in X's virtualised list. The popup's global "Sponsored" switch also catches
+"Ad"-labelled posts on its own, so promoted posts go even without the pack.
+
+Host is `*://*.x.com/*` only. twitter.com redirects to x.com before any
+page renders, so asking for both would be a second permission prompt for no
+effect.
+
+Also in this change: the version (`chrome.runtime.getManifest().version`)
+shows top-left in the popup and options header, so a local unpacked build can
+be told apart from the Chrome Web Store build at a glance — the exact
+confusion that hid D22's verification for a round (a Web Store 0.1.0 was the
+copy actually running). Version bumped to 0.2.0 for that reason.

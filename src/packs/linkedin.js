@@ -33,7 +33,16 @@
 
   // One feed item, in either DOM. The handlers below stamp these; nothing
   // here is ever hidden directly by this list.
+  //
+  // 2026-11, verified live on a signed-in account: the new DOM wraps every
+  // post as mainFeed > div[data-virtualized-item] (inline display:contents)
+  // > div > div[data-display-contents]. The first rewrite only looked for a
+  // [data-display-contents] DIRECT child of mainFeed, which never exists, so
+  // nothing was ever stamped and promoted posts stayed visible. The
+  // virtualized item is the right thing to hide: display:none !important
+  // beats its inline display:contents, and it is the whole card.
   const FEED_ITEMS = [
+    '[data-testid="mainFeed"] > [data-virtualized-item]',
     '.feed-shared-update-v2',
     '[data-testid="mainFeed"] > [data-display-contents]',
     '[componentkey*="MAIN_FEED"] > [data-display-contents]',
@@ -69,6 +78,7 @@
         '.ad-banner-container',
       ],
       handler: 'markPromoted',
+      ad: true,
       modes: { light: true, deep_focus: true },
     },
     {
@@ -96,24 +106,29 @@
 
     // ───────────────────────── SIDEBARS ─────────────────────────
     {
-      id: 'news_sidebar', group: 'sidebar', pages: 'all', kind: 'css', risk: 'high', since: 1, verified: 'needs-account',
+      id: 'news_sidebar', group: 'sidebar', pages: 'all', kind: 'both', risk: 'high', since: 1, verified: 'needs-account',
       label: 'LinkedIn News & puzzles',
       desc: 'The trending-stories module (and the daily games under it) in the right rail.',
-      sel: ['#feed-news-module', '[data-view-name="news-module"]', '.news-module'],
+      // New DOM: hashed classes and UUID componentkeys only — the module is
+      // found by its heading text and stamped (see markRail), same as posts.
+      sel: ['[data-qs-rail-news]', '#feed-news-module', '[data-view-name="news-module"]', '.news-module'],
+      handler: 'markRailNews',
       modes: { light: true, deep_focus: true },
     },
     {
-      id: 'follow_suggestions', group: 'sidebar', pages: 'all', kind: 'css', risk: 'high', since: 2, verified: 'needs-account',
+      id: 'follow_suggestions', group: 'sidebar', pages: 'all', kind: 'both', risk: 'high', since: 2, verified: 'needs-account',
       label: '"Add to your feed"',
       desc: 'Accounts LinkedIn suggests you follow, in the right rail.',
-      sel: ['.feed-follows-module', '[data-view-name="feed-follows-module"]'],
+      sel: ['[data-qs-rail-follow]', '.feed-follows-module', '[data-view-name="feed-follows-module"]'],
+      handler: 'markRailFollow',
       modes: { light: true, deep_focus: true },
     },
     {
-      id: 'pymk_sidebar', group: 'sidebar', pages: 'all', kind: 'css', risk: 'high', since: 1, verified: 'needs-account',
+      id: 'pymk_sidebar', group: 'sidebar', pages: 'all', kind: 'both', risk: 'high', since: 1, verified: 'needs-account',
       label: '"People you may know"',
       desc: 'Connection-growth carousels in the rail and the My Network page.',
-      sel: ['[data-view-name*="pymk"]', '.mn-pymk-list', '[componentkey*="pymk" i]'],
+      sel: ['[data-qs-rail-pymk]', '[data-view-name*="pymk"]', '.mn-pymk-list', '[componentkey*="pymk" i]'],
+      handler: 'markRailPymk',
       modes: { light: false, deep_focus: true },
     },
     {
@@ -134,7 +149,9 @@
       id: 'right_sidebar', group: 'sidebar', pages: 'all', kind: 'css', risk: 'high', since: 1, verified: 'needs-account',
       label: 'Right sidebar (all of it)',
       desc: 'Removes the whole right-hand rail, not just the modules above.',
-      sel: ['aside.scaffold-layout__aside', '.scaffold-layout__aside'],
+      // aria-label is LinkedIn's own English label for the right rail in the
+      // new DOM (the left one is "Sidebar"); verified live 2026-11.
+      sel: ['aside[aria-label="Aside"]', 'aside.scaffold-layout__aside', '.scaffold-layout__aside'],
       modes: { light: false, deep_focus: true },
     },
 
@@ -143,21 +160,31 @@
       id: 'notification_badge', group: 'social', pages: 'all', kind: 'css', risk: 'high', since: 1, verified: 'needs-account',
       label: 'Unread badges',
       desc: 'The red counts on Notifications, Messaging and My Network.',
-      sel: ['.notification-badge', '.notification-badge--show'],
+      // New DOM: the count is the only span[data-color-scheme] inside a nav
+      // link whose aria-label reads "…, N new notifications" — verified live.
+      sel: ['a[aria-label*="new notification"] span[data-color-scheme]', '.notification-badge', '.notification-badge--show'],
       modes: { light: true, deep_focus: true },
     },
     {
-      id: 'social_counts', group: 'social', pages: 'all', kind: 'css', risk: 'high', since: 2, verified: 'needs-account',
+      id: 'social_counts', group: 'social', pages: 'all', kind: 'both', risk: 'high', since: 2, verified: 'needs-account',
       label: 'Reaction & comment counts',
       desc: 'The "1,204 · 87 comments" line under posts. The buttons stay.',
-      sel: ['.social-details-social-counts'],
+      // New DOM: the numbers live INSIDE the Like/Comment/Repost buttons as
+      // bare-number text leaves — stamped by markCounts, buttons untouched.
+      sel: ['[data-qs-count]', '.social-details-social-counts'],
+      handler: 'markCounts',
       modes: { light: false, deep_focus: true },
     },
     {
-      id: 'messaging_overlay', group: 'social', pages: 'all', kind: 'css', risk: 'high', since: 2, verified: 'needs-account',
+      id: 'messaging_overlay', group: 'social', pages: 'all', kind: 'both', risk: 'high', since: 2, verified: 'needs-account',
       label: 'Chat dock',
       desc: 'The messaging pop-up pinned to the bottom corner. The Messaging page still works.',
+      // 2026-11, verified live: the dock now renders inside the OPEN shadow
+      // root of div#interop-outlet, where page CSS cannot reach, so these
+      // rules alone matched nothing. hideDockInShadow copies them into that
+      // shadow root; the top-level copies still cover the old DOM.
       sel: ['#msg-overlay', '.msg-overlay-container'],
+      handler: 'hideDockInShadow',
       modes: { light: false, deep_focus: true },
     },
 
@@ -213,6 +240,91 @@
 
   H.markPromoted = stamper('data-qs-promoted', PROMOTED_RE);
   H.markSuggested = stamper('data-qs-suggested', SUGGESTED_RE);
+
+  /**
+   * Stamp a rail module (or a My Network section) found by its heading text.
+   * The new DOM gives a module no stable attribute at all, so the heading is
+   * the only handle — the same trade the filter lists make with :has-text().
+   * From the heading leaf, climb until the node holds more than the heading
+   * row itself AND sits beside a sibling: that is the module's own box, not
+   * the heading row inside it nor the column holding every module.
+   * Polled, not observed: the rail hydrates once and rarely changes, and the
+   * candidate set (headings inside aside/main) is a few dozen nodes.
+   */
+  function railStamper(attr, re) {
+    return () => {
+      const { every, all } = globalThis.QS.dom;
+      const sweep = () => {
+        for (const leaf of document.querySelectorAll('aside h2, aside h3, aside p, aside span, main h2, main h3, main p')) {
+          if (leaf.children.length) continue;
+          const t = leaf.textContent.trim();
+          if (t.length > 40 || !re.test(t)) continue;
+          let node = leaf;
+          while (node.parentElement && !/^(ASIDE|MAIN|BODY)$/.test(node.parentElement.tagName)) {
+            const parent = node.parentElement;
+            const roomy = (node.textContent || '').trim().length > t.length + 15;
+            if (roomy && parent.children.length > 1) break;
+            node = parent;
+          }
+          if (node !== leaf && !node.hasAttribute(attr)) node.setAttribute(attr, '');
+        }
+      };
+      const stop = every(1500, sweep);
+      const undo = () => {
+        for (const el of document.querySelectorAll(`[${attr}]`)) el.removeAttribute(attr);
+      };
+      return all(stop, undo);
+    };
+  }
+
+  H.markRailNews = railStamper('data-qs-rail-news', /^(LinkedIn News|Today’s puzzles|Today's puzzles)$/);
+  H.markRailFollow = railStamper('data-qs-rail-follow', /^Add to your feed$/);
+  H.markRailPymk = railStamper('data-qs-rail-pymk', /^(People you may know.*|More suggestions for you)$/);
+
+  /**
+   * Reaction/comment/repost counts now render as bare-number leaves inside
+   * the action buttons themselves. Stamp only those leaves, so CSS hides the
+   * number and the button keeps working.
+   */
+  H.markCounts = () => {
+    const { every, all } = globalThis.QS.dom;
+    const BUTTONS = 'button[aria-label^="Reaction button state"], button[aria-label="Comment"], button[aria-label="Repost"]';
+    const stop = every(1500, () => {
+      for (const btn of document.querySelectorAll(BUTTONS)) {
+        for (const leaf of btn.querySelectorAll('span')) {
+          if (leaf.children.length || leaf.hasAttribute('data-qs-count')) continue;
+          if (/^\d[\d,.]*[KkMm]?$/.test(leaf.textContent.trim())) leaf.setAttribute('data-qs-count', '');
+        }
+      }
+    });
+    return all(stop, () => {
+      for (const el of document.querySelectorAll('[data-qs-count]')) el.removeAttribute('data-qs-count');
+    });
+  };
+
+  const SHADOW_HOST = '#interop-outlet';
+  const SHADOW_STYLE_ID = 'qs-shadow-style';
+
+  /**
+   * CSS in the document never crosses a shadow boundary, so put the rule
+   * inside the shadow root itself. Re-checked on a slow poll because the
+   * host's contents are re-created on some navigations.
+   */
+  H.hideDockInShadow = () => {
+    const { every, all } = globalThis.QS.dom;
+    const css = '#msg-overlay, .msg-overlay-container { display: none !important; }';
+    const stop = every(2000, () => {
+      const root = document.querySelector(SHADOW_HOST)?.shadowRoot;
+      if (!root || root.getElementById(SHADOW_STYLE_ID)) return;
+      const style = document.createElement('style');
+      style.id = SHADOW_STYLE_ID;
+      style.textContent = css;
+      root.append(style);
+    });
+    return all(stop, () => {
+      document.querySelector(SHADOW_HOST)?.shadowRoot?.getElementById(SHADOW_STYLE_ID)?.remove();
+    });
+  };
 
   H.feedPlaceholder = () =>
     globalThis.QS.dom.placeholder(FEED_LIST, {

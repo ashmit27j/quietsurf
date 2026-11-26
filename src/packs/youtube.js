@@ -60,6 +60,9 @@
  *  pages     which of this pack's own page names this applies to, or 'all'.
  *  handler   for kind 'js'/'both', the handler name (this file, or core's).
  *  modes     default value per mode this pack declares in `modes` above.
+ *  ad        true → this hides or skips paid placement. The popup's global
+ *            "Sponsored" switch forces every `ad: true` feature on, in every
+ *            pack and every mode (core/storage.js resolve(), D22).
  *  style     true → this feature is NOT display:none. Its visual treatment is
  *            hand-written in `buildExtraCss` (a filter, an opacity, a layout
  *            change). The generic hide loop skips it. Set this whenever the
@@ -90,6 +93,7 @@
     { id: 'nav',      label: 'Navigation & chrome', blurb: 'Left rail, notifications, search extras.' },
     { id: 'search',   label: 'Search results',      blurb: 'Keep search a tool, not a feed.' },
     { id: 'visual',   label: 'Visual calm',         blurb: 'Blunt-instrument options that defeat thumbnail bait.' },
+    { id: 'ads',      label: 'Ads & sponsored',     blurb: 'Promoted cards, player ads, and in-video ad breaks. Also forced on by "Sponsored" in the popup.' },
   ];
 
   const features = [
@@ -130,10 +134,27 @@
       modes: { light: false, music: false, deep_focus: false },
     },
     {
-      id: 'home_ads', group: 'home', pages: 'all', kind: 'css', risk: 'med', since: 1, verified: 'unverified',
+      id: 'home_ads', group: 'ads', pages: 'all', kind: 'css', risk: 'med', since: 1, verified: 'unverified',
       label: 'Promoted / masthead units',
       desc: 'In-feed promoted videos and the top banner slot.',
-      sel: ['ytd-rich-section-renderer:has(ytd-statement-banner-renderer)', 'ytd-display-ad-renderer', 'ytd-ad-slot-renderer', 'ytd-in-feed-ad-layout-renderer'],
+      // The grid-cell wrappers come FIRST: hiding only the inner ad renderer
+      // leaves an empty card-sized hole in the grid. Wrapper + renderer names
+      // from EasyList/uBO's youtube.com rules, cross-checked 2026-11.
+      sel: [
+        'ytd-rich-item-renderer:has(ytd-ad-slot-renderer)',
+        'ytd-rich-section-renderer:has(ytd-statement-banner-renderer)',
+        'ytd-rich-section-renderer:has(ytd-brand-video-shelf-renderer)',
+        '#masthead-ad',
+        'ytd-video-masthead-ad-v3-renderer',
+        'ytd-ad-slot-renderer',
+        'ytd-in-feed-ad-layout-renderer',
+        'ytd-display-ad-renderer',
+        'ytd-promoted-video-renderer',
+        'ytd-banner-promo-renderer',
+        'ytd-statement-banner-renderer',
+        'ytd-brand-video-singleton-renderer',
+      ],
+      ad: true,
       modes: { light: true, music: true, deep_focus: true },
     },
 
@@ -200,7 +221,10 @@
       id: 'shorts_shelf', group: 'shorts', pages: 'all', kind: 'css', risk: 'low', since: 1, verified: 'unverified',
       label: 'Shorts shelves',
       desc: 'The horizontal Shorts rows wherever they appear.',
-      sel: ['ytd-rich-shelf-renderer[is-shorts]', 'ytd-reel-shelf-renderer', 'ytm-shorts-lockup-view-model'],
+      // 2026-11: search and some home rows wrap Shorts in a generic
+      // grid-shelf-view-model; hiding only the lockups left an empty "Shorts"
+      // frame behind — verified live, hence the :has() wrapper first.
+      sel: ['grid-shelf-view-model:has(ytm-shorts-lockup-view-model)', 'ytd-rich-shelf-renderer[is-shorts]', 'ytd-reel-shelf-renderer', 'ytm-shorts-lockup-view-model'],
       modes: { light: true, music: true, deep_focus: true },
     },
     {
@@ -217,7 +241,7 @@
       // 2026-09: Shorts in search results now render as ytm-shorts-lockup-
       // view-model (a named custom element, tier 1), not as a ytd-video-renderer
       // with a /shorts/ href — verified live.
-      sel: ['ytm-shorts-lockup-view-model', 'ytd-reel-shelf-renderer', 'ytd-video-renderer:has(a[href^="/shorts/"])'],
+      sel: ['grid-shelf-view-model:has(ytm-shorts-lockup-view-model)', 'ytm-shorts-lockup-view-model', 'ytd-reel-shelf-renderer', 'ytd-video-renderer:has(a[href^="/shorts/"])'],
       modes: { light: true, music: true, deep_focus: true },
     },
     {
@@ -314,6 +338,33 @@
       modes: { light: false, music: false, deep_focus: false },
     },
     {
+      id: 'watch_ads', group: 'ads', pages: 'watch', kind: 'css', risk: 'med', since: 3, verified: 'unverified',
+      label: 'Ads beside & under the player',
+      desc: 'Companion banners, the sponsored card above Up Next, and the ad panel.',
+      // Present-but-empty on a session with no ad served (2026-11), so
+      // 'unverified' in the D14 sense, not a known break.
+      sel: [
+        '#player-ads',
+        'ytd-player-legacy-desktop-watch-ads-renderer',
+        'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]',
+        'ytd-companion-slot-renderer',
+        'ytd-action-companion-ad-renderer',
+        '#related ytd-ad-slot-renderer',
+        'ytd-compact-promoted-video-renderer',
+        '.ytp-ad-overlay-container',
+      ],
+      ad: true,
+      modes: { light: true, music: true, deep_focus: true },
+    },
+    {
+      id: 'video_ads', group: 'ads', pages: 'watch', kind: 'js', risk: 'med', since: 3, verified: 'unverified',
+      label: 'Skip video ads',
+      desc: 'Mutes an in-player ad, fast-forwards it to the end, and presses Skip the moment it appears.',
+      handler: 'skipVideoAds',
+      ad: true,
+      modes: { light: true, music: true, deep_focus: true },
+    },
+    {
       id: 'merch_shelf', group: 'social', pages: 'watch', kind: 'css', risk: 'low', since: 1, verified: 'unverified',
       label: 'Merch, tickets & offers',
       desc: 'Product shelves under the player.',
@@ -387,10 +438,18 @@
       modes: { light: false, music: false, deep_focus: true },
     },
     {
-      id: 'search_ads', group: 'search', pages: 'search', kind: 'css', risk: 'med', since: 1, verified: 'unverified',
+      id: 'search_ads', group: 'ads', pages: 'search', kind: 'css', risk: 'med', since: 1, verified: 'unverified',
       label: 'Promoted search results',
       desc: 'Ad slots at the top of results.',
-      sel: ['ytd-search-pyv-renderer', 'ytd-promoted-sparkles-text-search-renderer'],
+      sel: [
+        'ytd-search-pyv-renderer',
+        'ytd-promoted-sparkles-text-search-renderer',
+        'ytd-promoted-sparkles-web-renderer',
+        'ytd-item-section-renderer:has(> #contents > ytd-ad-slot-renderer:only-child)',
+        'ytd-ad-slot-renderer',
+        'ytd-promoted-video-renderer',
+      ],
+      ad: true,
       modes: { light: true, music: true, deep_focus: true },
     },
 
@@ -509,6 +568,34 @@
     globalThis.QS.dom.every(2000, () => {
       const btn = document.querySelector('.ytp-autonav-toggle-button');
       if (btn && btn.getAttribute('aria-checked') === 'true') btn.click();
+    });
+
+  /**
+   * In-player video ads cannot be hidden with CSS — the ad IS the <video>.
+   * uBO strips them from the player's JSON in the page's own world; that is a
+   * MAIN-world scriptlet fighting YouTube's anti-adblock detection forever.
+   * This instead acts on the player only while YouTube itself says an ad is
+   * on (`.ad-showing` on #movie_player): mute it, jump to its end, and press
+   * Skip when offered (rule 2's "clicking player controls" case). The user
+   * sees a blink, not a 30s ad, and we restore whatever mute state we found.
+   */
+  H.skipVideoAds = () =>
+    globalThis.QS.dom.every(300, () => {
+      const player = document.querySelector('#movie_player');
+      const video = player && player.querySelector('video');
+      if (!video) return;
+      if (player.classList.contains('ad-showing')) {
+        if (!video.dataset.qsAdMuted) video.dataset.qsAdMuted = video.muted ? 'was' : 'us';
+        video.muted = true;
+        if (Number.isFinite(video.duration) && video.duration > 0 && video.currentTime < video.duration - 0.25) {
+          video.currentTime = video.duration - 0.1;
+        }
+        const skip = player.querySelector('.ytp-skip-ad-button, .ytp-ad-skip-button-modern, .ytp-ad-skip-button');
+        if (skip) skip.click();
+      } else if (video.dataset.qsAdMuted) {
+        if (video.dataset.qsAdMuted === 'us') video.muted = false;
+        delete video.dataset.qsAdMuted;
+      }
     });
 
   H.disableAmbient = () =>

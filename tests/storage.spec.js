@@ -268,3 +268,30 @@ test.describe('multi-pack contexts (popup/options load more than one pack)', () 
     expect(flags.home_chips, 'a youtube-only feature id should not appear in reddit\'s flags').toBeUndefined();
   });
 });
+
+test.describe('global "Sponsored" switch (D22)', () => {
+  const adIds = pack.features.filter((f) => f.ad).map((f) => f.id);
+
+  test('the YouTube pack marks its ad features', () => {
+    expect(adIds).toEqual(expect.arrayContaining(['home_ads', 'search_ads', 'watch_ads', 'video_ads']));
+  });
+
+  test('forces every ad feature on, even in Off mode and over an override', () => {
+    const cfg = withMode('off', { overrides: { home_ads: false } });
+    cfg.global = { sponsored: true, ads: false, popups: false };
+    const { flags } = QS.storage.resolve(cfg, Date.now(), pack);
+    for (const id of adIds) expect(flags[id], id).toBe(true);
+    const nonAd = pack.features.filter((f) => !f.ad).map((f) => f.id);
+    expect(nonAd.some((id) => flags[id]), 'nothing else turns on').toBe(false);
+  });
+
+  test('peek and the master switch still beat it', () => {
+    const cfg = withMode('light');
+    cfg.global = { sponsored: true };
+    cfg.peekUntil = Date.now() + 10_000;
+    expect(Object.values(QS.storage.resolve(cfg, Date.now(), pack).flags).some(Boolean)).toBe(false);
+    cfg.peekUntil = 0;
+    cfg.masterEnabled = false;
+    expect(Object.values(QS.storage.resolve(cfg, Date.now(), pack).flags).some(Boolean)).toBe(false);
+  });
+});

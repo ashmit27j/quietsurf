@@ -9,8 +9,11 @@
  * here rather than something discovered at runtime.
  */
 (async function () {
+  // Shown top-left so a user (or a bug report) can tell which build is
+  // running, e.g. a local unpacked copy vs. the Chrome Web Store release.
+  for (const el of document.querySelectorAll('.qs-version')) el.textContent = `v${chrome.runtime.getManifest().version}`;
   const QS = globalThis.QS;
-  const { matchPattern } = globalThis.QSBackground;
+  const { matchPattern, packEnabled, QS_GLOBAL } = globalThis.QSBackground;
   const REPO_ISSUES_URL = 'https://github.com/ashmit27j/quietsurf/issues/new';
 
   const $ = (id) => document.getElementById(id);
@@ -44,8 +47,14 @@
   // looked switched on while nothing was injected, and because "Light" already
   // looked selected, nobody clicked it, so the permission prompt never came.
   // What the popup shows is now the EFFECTIVE mode: 'off' until granted.
-  const hasAccess = () =>
-    activePack ? chrome.permissions.contains({ origins: activePack.hosts }) : Promise.resolve(false);
+  // D22: a broad <all_urls> grant (from the "Every site" switches) covers
+  // every pack's host, but must not by itself switch a pack on — so this is
+  // packEnabled()'s answer, not a bare permissions.contains().
+  const hasAccess = async () => {
+    if (!activePack) return false;
+    const { origins = [] } = await chrome.permissions.getAll();
+    return packEnabled({ id: activePack.id, matches: activePack.hosts }, new Set(origins), cfg.enabledSites || []);
+  };
   let granted = await hasAccess();
 
   function hostnameOf(url) {
@@ -65,9 +74,12 @@
     if (m !== 'off' && !granted) {
       granted = await chrome.permissions.request({ origins: activePack.hosts }).catch(() => false);
       if (!granted) return render(); // declined — leave the mode untouched
+      // Record the choice: under an existing <all_urls> grant Chrome resolves
+      // the request without adding this origin, so the grant can't say it.
+      cfg.enabledSites = [...new Set([...(cfg.enabledSites || []), activePack.id])];
     }
     site.mode = m;
-    await QS.storage.save({ sites: cfg.sites, peekUntil: 0 });
+    await QS.storage.save({ sites: cfg.sites, peekUntil: 0, enabledSites: cfg.enabledSites || [] });
     render();
   }
 
@@ -79,10 +91,43 @@
     statusEl.replaceChildren(dot, text);
   }
 
+  // ── "Every site" switches (D22) ────────────────────────────────────────
+  const globalInputs = [...document.querySelectorAll('input[data-global]')];
+  const everywhereNote = $('everywhere-note');
+  const hasAllUrls = async () =>
+    ((await chrome.permissions.getAll()).origins || []).includes(QS_GLOBAL.origins[0]);
+  let allGranted = await hasAllUrls();
+
+  function renderGlobal() {
+    const g = cfg.global || {};
+    for (const input of globalInputs) input.checked = allGranted && !!g[input.dataset.global];
+    const anyOn = globalInputs.some((i) => i.checked);
+    everywhereNote.textContent = !allGranted
+      ? 'Asks for access to all sites'
+      : cfg.masterEnabled === false && anyOn ? 'Paused' : '';
+  }
+
+  for (const input of globalInputs) {
+    input.addEventListener('change', async () => {
+      const key = input.dataset.global;
+      if (input.checked && !allGranted) {
+        // This change event is the user gesture permissions.request() needs.
+        allGranted = await chrome.permissions.request({ origins: QS_GLOBAL.origins }).catch(() => false);
+        if (!allGranted) { input.checked = false; return renderGlobal(); }
+      }
+      cfg.global = Object.assign({ sponsored: false, ads: false, popups: false }, cfg.global, { [key]: input.checked });
+      // The service worker reacts to this write: (un)registers the scripts,
+      // toggles the ad ruleset, and starts it in this tab right away.
+      await QS.storage.save({ global: cfg.global });
+      renderGlobal();
+    });
+  }
+
   function render() {
     const masterOn = cfg.masterEnabled !== false;
     masterToggle.checked = masterOn;
     masterText.textContent = masterOn ? 'On' : 'Off';
+    renderGlobal();
 
     if (!activePack) {
       siteNameEl.textContent = hostnameOf(tabUrl);
@@ -152,12 +197,13 @@
   chrome.storage.onChanged.addListener(async () => {
     cfg = await QS.storage.load();
     if (activePack) site = cfg.sites[activePack.id];
+    granted = await hasAccess();
     render();
   });
 
   // A grant/revoke from chrome://extensions or the options page while the
   // popup is open.
-  const onPerms = async () => { granted = await hasAccess(); render(); };
+  const onPerms = async () => { granted = await hasAccess(); allGranted = await hasAllUrls(); render(); };
   chrome.permissions.onAdded.addListener(onPerms);
   chrome.permissions.onRemoved.addListener(onPerms);
 

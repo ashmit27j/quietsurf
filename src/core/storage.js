@@ -17,7 +17,13 @@
  *   },
  *   schedule: { enabled, rules: [{ days:[0-6], from:'HH:MM', to:'HH:MM', mode }] },
  *   peekUntil: 0,                         // epoch ms; while > now, everything is revealed
+ *   global: { sponsored, ads, popups },   // the "every site" switches (D22)
+ *   enabledSites: [pack.id, …],           // sites the user switched on while a broader
+ *                                         // grant (<all_urls>) already covered them (D22)
  * }
+ *
+ * No schema bump for `global`/`enabledSites`: both are additive, and an
+ * absent key reads exactly like the default (everything off, no sites).
  *
  * `sites` keys itself by whatever `pack.id` the active pack declares — this
  * file never names one. A new pack shows up in the popup/options with no
@@ -36,11 +42,13 @@
     sites: {},
     schedule: { enabled: false, rules: [] },
     peekUntil: 0,
+    global: { sponsored: false, ads: false, popups: false },
+    enabledSites: [],
   };
 
   // 'off' and 'custom' are core concepts every pack gets for free — a pack
   // only ever declares its own modes on top of those two.
-  const OFF_META = { label: 'Off', blurb: 'Extension does nothing on this site.' };
+  const OFF_META = { label: 'Off', blurb: 'No site toggles here. "Everywhere" switches below still apply.' };
   const CUSTOM_META = { label: 'Custom', blurb: 'Your own set of toggles.' };
 
   const area = () => (chrome.storage.sync || chrome.storage.local);
@@ -153,6 +161,13 @@
         ? Object.assign(defaultsFor(pack, pack.customBaseMode), site.custom)
         : defaultsFor(pack, mode);
     flags = Object.assign(flags, site.overrides || {});
+    // The popup's "Sponsored" switch means sponsored content is gone on every
+    // site, whatever that site's own mode or overrides say — so it beats both
+    // for any feature its pack marks `ad: true`. Peek still beats it: peek is
+    // the user asking to see everything for 30 seconds (D22).
+    if (cfg.global && cfg.global.sponsored) {
+      for (const f of pack.features) if (f.ad) flags[f.id] = true;
+    }
     if (cfg.peekUntil && cfg.peekUntil > now) {
       for (const k of Object.keys(flags)) flags[k] = false;
     }

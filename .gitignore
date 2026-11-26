@@ -4,3 +4,6 @@ dist/
 .DS_Store
 test-results/
 playwright-report/
+
+# Chrome writes its indexed DNR rulesets here when loading src/ unpacked (D22)
+src/_metadata/

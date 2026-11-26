@@ -3,7 +3,7 @@
 Generated from `src/packs/youtube.js` by `tools/gen-features.mjs`.
 **Do not edit by hand** — edit the registry and regenerate.
 
-41 toggles across 9 groups.
+43 toggles across 10 groups.
 
 Columns: **S** = Study mode default, **M** = Music, **C** = Casual.
 **Risk** is selector fragility — `high` means it depends on a YouTube class
@@ -20,7 +20,6 @@ _The infinite grid that starts every doomscroll._
 | Show a calm placeholder | `home_placeholder` | home | js | low | · | · | · | Puts a search box and your own message where the feed was, instead of blank space. |
 | Subscriptions feed | `subs_feed` | subs | css | low | · | · | · | Hides the subscriptions grid too. Most people want this ON for Deep Focus, OFF otherwise. |
 | Redirect home → subscriptions | `redirect_home_to_subs` | home | js | low | · | · | · | Opening youtube.com lands on your subscriptions instead of the algorithm. |
-| Promoted / masthead units | `home_ads` | all | css | med | · | ✓ | · | In-feed promoted videos and the top banner slot. |
 
 ## Recommendations
 
@@ -101,7 +100,6 @@ _Keep search a tool, not a feed._
 | Toggle | id | Page | Kind | Risk | S | M | C | What it does |
 |---|---|---|---|---|:-:|:-:|:-:|---|
 | "For you" shelves in search | `search_shelves` | search | css | med | · | · | · | Injected recommendation rows between real results. |
-| Promoted search results | `search_ads` | search | css | med | · | ✓ | · | Ad slots at the top of results. |
 
 ## Visual calm
 
@@ -113,9 +111,20 @@ _Blunt-instrument options that defeat thumbnail bait._
 | Text-only mode | `hide_thumbs` | all | css | low | · | · | · | Hides every thumbnail. Titles only, everywhere. |
 | Reduce contrast of chrome | `dim_ui` | all | css | low | · | · | · | Fades non-content UI so the video is the brightest thing on screen. |
 
+## Ads & sponsored
+
+_Promoted cards, player ads, and in-video ad breaks. Also forced on by "Sponsored" in the popup._
+
+| Toggle | id | Page | Kind | Risk | S | M | C | What it does |
+|---|---|---|---|---|:-:|:-:|:-:|---|
+| Promoted / masthead units | `home_ads` | all | css | med | · | ✓ | · | In-feed promoted videos and the top banner slot. |
+| Ads beside & under the player | `watch_ads` | watch | css | med | · | ✓ | · | Companion banners, the sponsored card above Up Next, and the ad panel. |
+| Skip video ads | `video_ads` | watch | js | med | · | ✓ | · | Mutes an in-player ad, fast-forwards it to the end, and presses Skip the moment it appears. |
+| Promoted search results | `search_ads` | search | css | med | · | ✓ | · | Ad slots at the top of results. |
+
 ## Modes
 
-- **Off** — Extension does nothing on this site.
+- **Off** — No site toggles here. "Everywhere" switches below still apply.
 - **Light** — Kills the worst of it. Recommendations gone, comments collapsed.
 - **Music** — Playlists, mixes and related tracks stay. Visual noise goes.
 - **Deep Focus** — Search-and-watch only. Everything else is gone.
@@ -130,16 +139,16 @@ Every selector the extension uses, for audit purposes.
 | `home_feed` | low | `ytd-browse[page-subtype="home"] ytd-rich-grid-renderer` |
 | `home_chips` | low | `ytd-browse[page-subtype="home"] #chips-wrapper`<br>`ytd-feed-filter-chip-bar-renderer` |
 | `subs_feed` | low | `ytd-browse[page-subtype="subscriptions"] ytd-rich-grid-renderer` |
-| `home_ads` | med | `ytd-rich-section-renderer:has(ytd-statement-banner-renderer)`<br>`ytd-display-ad-renderer`<br>`ytd-ad-slot-renderer`<br>`ytd-in-feed-ad-layout-renderer` |
+| `home_ads` | med | `ytd-rich-item-renderer:has(ytd-ad-slot-renderer)`<br>`ytd-rich-section-renderer:has(ytd-statement-banner-renderer)`<br>`ytd-rich-section-renderer:has(ytd-brand-video-shelf-renderer)`<br>`#masthead-ad`<br>`ytd-video-masthead-ad-v3-renderer`<br>`ytd-ad-slot-renderer`<br>`ytd-in-feed-ad-layout-renderer`<br>`ytd-display-ad-renderer`<br>`ytd-promoted-video-renderer`<br>`ytd-banner-promo-renderer`<br>`ytd-statement-banner-renderer`<br>`ytd-brand-video-singleton-renderer` |
 | `watch_sidebar` | low | `#secondary.ytd-watch-flexy`<br>`#related` |
 | `endscreen` | med | `.ytp-endscreen-content`<br>`.html5-endscreen`<br>`.ytp-ce-video`<br>`.ytp-ce-playlist` |
 | `info_cards` | med | `.ytp-cards-teaser`<br>`.ytp-ce-element`<br>`.iv-branding`<br>`.annotation` |
 | `related_to_search` | med | `ytd-horizontal-card-list-renderer`<br>`ytd-shelf-renderer:has(#title-text)` |
 | `mixes` | med | `ytd-radio-renderer`<br>`ytd-compact-radio-renderer` |
 | `playlists_sitewide` | low | `ytd-playlist-renderer`<br>`ytd-compact-playlist-renderer`<br>`ytd-playlist-panel-renderer` |
-| `shorts_shelf` | low | `ytd-rich-shelf-renderer[is-shorts]`<br>`ytd-reel-shelf-renderer`<br>`ytm-shorts-lockup-view-model` |
+| `shorts_shelf` | low | `grid-shelf-view-model:has(ytm-shorts-lockup-view-model)`<br>`ytd-rich-shelf-renderer[is-shorts]`<br>`ytd-reel-shelf-renderer`<br>`ytm-shorts-lockup-view-model` |
 | `shorts_nav` | med | `ytd-guide-entry-renderer:has(a[title="Shorts"])`<br>`ytd-mini-guide-entry-renderer[aria-label="Shorts"]` |
-| `shorts_search` | low | `ytm-shorts-lockup-view-model`<br>`ytd-reel-shelf-renderer`<br>`ytd-video-renderer:has(a[href^="/shorts/"])` |
+| `shorts_search` | low | `grid-shelf-view-model:has(ytm-shorts-lockup-view-model)`<br>`ytm-shorts-lockup-view-model`<br>`ytd-reel-shelf-renderer`<br>`ytd-video-renderer:has(a[href^="/shorts/"])` |
 | `shorts_channel_tab` | high | `yt-tab-shape[tab-title="Shorts"]`<br>`tp-yt-paper-tab:has(a[href$="/shorts"])` |
 | `shorts_subs` | med | `ytd-browse[page-subtype="subscriptions"] ytd-rich-shelf-renderer[is-shorts]` |
 | `comments_hide` | low | `ytd-comments#comments`<br>`#comments` |
@@ -147,6 +156,7 @@ Every selector the extension uses, for audit purposes.
 | `live_chat` | low | `ytd-live-chat-frame#chat`<br>`#chat-container` |
 | `view_count` | med | `ytd-watch-info-text #view-count`<br>`ytd-watch-metadata #info span.view-count`<br>`#info-container .view-count` |
 | `like_counts` | high | `ytd-watch-metadata like-button-view-model .ytSpecButtonShapeNextButtonTextContent`<br>`ytd-watch-metadata like-button-view-model .yt-spec-button-shape-next__button-text-content` |
+| `watch_ads` | med | `#player-ads`<br>`ytd-player-legacy-desktop-watch-ads-renderer`<br>`ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"]`<br>`ytd-companion-slot-renderer`<br>`ytd-action-companion-ad-renderer`<br>`#related ytd-ad-slot-renderer`<br>`ytd-compact-promoted-video-renderer`<br>`.ytp-ad-overlay-container` |
 | `merch_shelf` | low | `ytd-merch-shelf-renderer`<br>`ytd-ticket-shelf-renderer`<br>`#offer-module` |
 | `description` | low | `ytd-watch-metadata #description-inner`<br>`#description.ytd-watch-metadata` |
 | `subscribe_button` | med | `ytd-watch-metadata #subscribe-button`<br>`ytd-watch-metadata #sponsor-button` |
@@ -155,7 +165,7 @@ Every selector the extension uses, for audit purposes.
 | `search_suggestions` | high | `.ytSearchboxComponentSuggestionsContainer`<br>`.ytSuggestionComponentSuggestionsContainer`<br>`ytd-searchbox #suggestions` |
 | `voice_search` | low | `#voice-search-button` |
 | `search_shelves` | med | `ytd-shelf-renderer`<br>`ytd-universal-watch-card-renderer` |
-| `search_ads` | med | `ytd-search-pyv-renderer`<br>`ytd-promoted-sparkles-text-search-renderer` |
+| `search_ads` | med | `ytd-search-pyv-renderer`<br>`ytd-promoted-sparkles-text-search-renderer`<br>`ytd-promoted-sparkles-web-renderer`<br>`ytd-item-section-renderer:has(> #contents > ytd-ad-slot-renderer:only-child)`<br>`ytd-ad-slot-renderer`<br>`ytd-promoted-video-renderer` |
 | `grayscale_thumbs` | low | `ytd-thumbnail img`<br>`yt-thumbnail-view-model img`<br>`yt-image img` |
 | `hide_thumbs` | low | `ytd-thumbnail`<br>`yt-thumbnail-view-model`<br>`ytd-playlist-thumbnail` |
 | `dim_ui` | low | `#masthead-container` |

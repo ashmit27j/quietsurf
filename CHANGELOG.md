@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.2.0] — 2026-11-20
+
+### Added — "Every site" switches (D22)
+- Popup section with three opt-in switches, asking for access to all sites
+  only the first time one is turned on:
+  - **Sponsored** — hides posts/results whose label reads "Sponsored",
+    "Promoted", "Ad", "Paid partnership" (and localised forms) on any site,
+    and forces every pack's ad toggles on.
+  - **Ads** — bundled declarativeNetRequest ruleset of ad-serving and
+    pop-under domains, plus hiding of AdSense/GPT/Taboola/Outbrain slots.
+  - **Pop-ups** — refuses pop-under windows opened by a click on plain page
+    content, and invisible full-page ad links.
+- **X (x.com) pack** (D23): promoted posts, "Who to follow", trends, Premium
+  upsells, unread badges, engagement counts, whole home timeline.
+- YouTube: "Ads & sponsored" group — wider ad coverage (grid cells, masthead,
+  companion and player-panel ads) and **Skip video ads** (mutes, fast-forwards
+  and skips in-player ads).
+- Version number shown top-left in the popup and options page.
+
+### Fixed
+- LinkedIn promoted/suggested posts were never hidden: the feed-item selector
+  didn't match LinkedIn's live DOM. Also fixed for the new DOM: news &
+  puzzles, follow suggestions, people-you-may-know, unread badges, reaction
+  counts, right rail and the chat dock (which lives in a shadow root).
+- YouTube: Shorts in search left an empty "Shorts" shelf frame behind.
+
+### Changed
+- New permission `declarativeNetRequestWithHostAccess` (no install warning)
+  and optional `<all_urls>`, `*://*.x.com/*`. Nothing is granted at install.
+- Removed the "Local only · no account" line from the options header.
+
+
 ## [0.1.0] — 2026-10-11
 
 Renamed from Quiet (YouTube-only) to **QuietSurf** during this same

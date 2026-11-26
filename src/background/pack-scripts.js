@@ -56,7 +56,140 @@ const QS_PACKS = [
       'core/main.js',
     ],
   },
+  {
+    id: 'x',
+    matches: ['*://*.x.com/*'],
+    css: ['packs/x.css'],
+    js: [
+      'core/dom.js',
+      'core/storage.js',
+      'packs/x.js',
+      'core/engine.js',
+      'core/behaviours.js',
+      'core/main.js',
+    ],
+  },
 ];
+
+/**
+ * The "everywhere" layer (D22): not a pack — it has no site, no modes and
+ * no registry — so it lives beside QS_PACKS rather than in it. One optional
+ * `<all_urls>` grant covers all three switches; each switch then decides
+ * which of these pieces is actually live.
+ *
+ *   isolated   global/everywhere.js — sponsored-label detection + generic ad
+ *              slot CSS. Reads its own settings, so it reacts live.
+ *   popupGuard global/popup-guard.js in the page's MAIN world, because it has
+ *              to wrap the page's own window.open. A MAIN-world script cannot
+ *              read chrome.storage, so it is (un)registered per the switch
+ *              instead of reading one.
+ *   ruleset    the static declarativeNetRequest ruleset of ad-serving and
+ *              pop-under domains (global/rules/ads.json).
+ */
+const QS_GLOBAL = {
+  origins: ['<all_urls>'],
+  isolated: {
+    id: 'qs-global',
+    matches: ['<all_urls>'],
+    js: ['global/everywhere.js'],
+    runAt: 'document_start',
+    allFrames: false,
+    persistAcrossSessions: true,
+  },
+  popupGuard: {
+    id: 'qs-popup-guard',
+    matches: ['<all_urls>'],
+    js: ['global/popup-guard.js'],
+    runAt: 'document_start',
+    allFrames: true,
+    world: 'MAIN',
+    persistAcrossSessions: true,
+  },
+  ruleset: 'qs_ads',
+};
+
+/** Settings this file needs, tolerant of a context with no chrome.storage. */
+async function readSettings() {
+  try {
+    const area = chrome.storage.sync || chrome.storage.local;
+    const got = (await area.get(['masterEnabled', 'global', 'enabledSites'])) || {};
+    return {
+      masterEnabled: got.masterEnabled !== false,
+      global: Object.assign({ sponsored: false, ads: false, popups: false }, got.global),
+      enabledSites: Array.isArray(got.enabledSites) ? got.enabledSites : [],
+    };
+  } catch {
+    return { masterEnabled: true, global: { sponsored: false, ads: false, popups: false }, enabledSites: [] };
+  }
+}
+
+/**
+ * Is this pack switched on? Either its own origin was granted (the D16 path),
+ * or the user switched the site on while `<all_urls>` already covered it —
+ * Chrome resolves that request as granted WITHOUT adding the narrower origin
+ * to getAll(), so the grant alone can't say which sites the user chose.
+ * `enabledSites` records that choice; the broad grant alone never turns a
+ * pack on, so granting "everywhere" doesn't silently start every pack (D22).
+ */
+function packEnabled(pack, grantedOrigins, enabledSites) {
+  if (pack.matches.every((m) => grantedOrigins.has(m))) return true;
+  return grantedOrigins.has('<all_urls>') && enabledSites.includes(pack.id);
+}
+
+async function registerEntry(entry) {
+  const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [entry.id] });
+  if (existing.length) await chrome.scripting.updateContentScripts([entry]);
+  else await chrome.scripting.registerContentScripts([entry]);
+}
+
+/**
+ * Bring the everywhere layer in line with the grant and the three switches.
+ * Returns which pieces are live, for the caller (and tests).
+ */
+async function syncGlobal() {
+  const granted = await chrome.permissions.getAll();
+  const hasAll = (granted.origins || []).includes('<all_urls>');
+  const st = await readSettings();
+  const on = hasAll && st.masterEnabled;
+  const want = {
+    isolated: on && (st.global.sponsored || st.global.ads),
+    popupGuard: on && st.global.popups,
+    ruleset: on && st.global.ads,
+  };
+  for (const key of ['isolated', 'popupGuard']) {
+    const entry = QS_GLOBAL[key];
+    if (want[key]) await registerEntry(entry);
+    else await chrome.scripting.unregisterContentScripts({ ids: [entry.id] }).catch(() => {});
+  }
+  if (chrome.declarativeNetRequest) {
+    await chrome.declarativeNetRequest.updateEnabledRulesets(
+      want.ruleset ? { enableRulesetIds: [QS_GLOBAL.ruleset] } : { disableRulesetIds: [QS_GLOBAL.ruleset] }
+    ).catch(() => {});
+  }
+  return want;
+}
+
+/**
+ * Start the everywhere layer in the current tab right after it is switched
+ * on, so the page the user is looking at reacts without a reload. Both
+ * scripts guard against a double boot themselves.
+ */
+async function injectGlobalIntoActiveTab(which) {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.id || !/^https?:/.test(tab.url || '')) return;
+    if (which.isolated) {
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: QS_GLOBAL.isolated.js });
+    }
+    if (which.popupGuard) {
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id, allFrames: true }, files: QS_GLOBAL.popupGuard.js, world: 'MAIN',
+      });
+    }
+  } catch {
+    /* best-effort, same as injectIntoActiveTab */
+  }
+}
 
 function packEntry(pack) {
   return {
@@ -94,9 +227,9 @@ async function unregisterPackScripts(packId) {
 async function syncRegisteredScripts() {
   const granted = await chrome.permissions.getAll();
   const grantedOrigins = new Set(granted.origins || []);
+  const { enabledSites } = await readSettings();
   for (const pack of QS_PACKS) {
-    const hasGrant = pack.matches.every((m) => grantedOrigins.has(m));
-    if (hasGrant) await registerPackScripts(pack.id);
+    if (packEnabled(pack, grantedOrigins, enabledSites)) await registerPackScripts(pack.id);
     else await unregisterPackScripts(pack.id);
   }
 }
@@ -139,4 +272,5 @@ function matchPattern(pattern, url) {
 // where bare names don't survive) can reach the same functions.
 globalThis.QSBackground = {
   QS_PACKS, registerPackScripts, unregisterPackScripts, syncRegisteredScripts, injectIntoActiveTab, matchPattern,
+  QS_GLOBAL, packEnabled, readSettings, syncGlobal, injectGlobalIntoActiveTab,
 };

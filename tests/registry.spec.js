@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 
 // Add a pack id here when a new one ships — nothing else in this file
 // names a specific pack.
-const PACK_IDS = ['youtube', 'reddit', 'linkedin'];
+const PACK_IDS = ['youtube', 'reddit', 'linkedin', 'x'];
 
 const coreBehavioursSrc = readFileSync(new URL('../src/core/behaviours.js', import.meta.url), 'utf8');
 const manifest = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url), 'utf8'));
@@ -138,9 +138,15 @@ test('manifest stays minimal — zero host permissions up front (D16)', () => {
   expect(manifest.manifest_version).toBe(3);
   expect(
     manifest.permissions,
-    'storage + scripting + activeTab only — scripting is what dynamic per-pack registration ' +
-    'costs, activeTab is what the popup needs to see which site a tab is on (D16)'
-  ).toEqual(['storage', 'scripting', 'activeTab']);
+    'storage + scripting + activeTab + declarativeNetRequestWithHostAccess only — scripting is what ' +
+    'dynamic per-pack registration costs, activeTab is what the popup needs to see which site a tab ' +
+    'is on (D16), and the WithHostAccess flavour of DNR blocks ads only where a host grant exists, ' +
+    'so it adds no install-time warning (D22)'
+  ).toEqual(['storage', 'scripting', 'activeTab', 'declarativeNetRequestWithHostAccess']);
+  expect(
+    manifest.declarative_net_request.rule_resources.every((r) => r.enabled === false),
+    'every ruleset ships disabled — the popup "Ads" switch enables it (D22)'
+  ).toBe(true);
   expect(manifest.host_permissions, 'nothing granted at install — see D16').toEqual([]);
   expect(manifest.content_scripts, 'packs register dynamically now; no static content_scripts entry').toBeUndefined();
   for (const id of PACK_IDS) {

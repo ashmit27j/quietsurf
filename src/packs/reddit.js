@@ -46,6 +46,7 @@
         '.promotedlink',
         '.native-ad-container',
       ],
+      ad: true,
       modes: { light: true, deep_focus: true },
     },
     {

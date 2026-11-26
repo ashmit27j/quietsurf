@@ -50,5 +50,14 @@ body {
 .link { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line-strong); padding-bottom: 2px; }
 .link:hover { color: var(--accent-ink); border-color: currentColor; }
 
+.everywhere { margin: 0 14px 14px; border: 1px solid var(--line); }
+.ew-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.ew-head .hud { margin: 0; }
+.ew-row { display: flex; width: 100%; box-sizing: border-box; justify-content: space-between; gap: 12px; padding: 9px 10px; }
+.ew-row + .ew-row { border-top: 1px solid var(--line); }
+.ew-text { display: flex; flex-direction: column; min-width: 0; }
+.ew-label { color: var(--ink-strong); font-weight: 500; }
+.ew-desc { color: var(--muted); font-size: 11px; line-height: 1.35; }
+
 .foot { height: auto; padding: 10px 14px; border-bottom: none; border-top: 1px solid var(--line); }
 .foot #peek { flex: 1; }

@@ -1,13 +1,19 @@
 {
   "manifest_version": 3,
   "name": "QuietSurf",
-  "version": "0.1.0",
-  "description": "Remove the distracting parts of YouTube, Reddit and more. Per-site toggles and modes, free forever — no account, no tracking.",
+  "version": "0.2.0",
+  "description": "Calm YouTube, Reddit, LinkedIn and X with per-site modes, plus opt-in sponsored, ad and pop-up blocking everywhere. No tracking.",
   "minimum_chrome_version": "105",
 
-  "permissions": ["storage", "scripting", "activeTab"],
+  "permissions": ["storage", "scripting", "activeTab", "declarativeNetRequestWithHostAccess"],
   "host_permissions": [],
-  "optional_host_permissions": ["*://*.youtube.com/*", "*://*.reddit.com/*", "*://*.linkedin.com/*"],
+  "optional_host_permissions": ["*://*.youtube.com/*", "*://*.reddit.com/*", "*://*.linkedin.com/*", "*://*.x.com/*", "<all_urls>"],
+
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "qs_ads", "enabled": false, "path": "global/rules/ads.json" }
+    ]
+  },
 
   "background": {
     "service_worker": "background/service-worker.js"

@@ -137,8 +137,10 @@ surfaced (`collapseWithReveal` moving into `core/dom.js`).
 - Per-channel allow/deny rules — designed in `ROADMAP.md`, deliberately v2.
 - Time tracking and stats — it is a second data model and a second privacy
   conversation. v2.
-- Anything that touches ads. Stay out of that fight; it is a different review
-  category and a different legal posture.
+- ~~Anything that touches ads.~~ Reversed by the owner in D22: opt-in
+  "Every site" switches hide sponsored content, block ad networks and refuse
+  pop-unders. Still out of scope: remote filter-list subscriptions (rule 5)
+  and anti-adblock circumvention scriptlets.
 - Any server, account, or sync of our own.
 - A pack store / marketplace, or any mechanism for loading a pack QuietSurf
   didn't ship with. Packs are reviewed and shipped in this repo, full stop.

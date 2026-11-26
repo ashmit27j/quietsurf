@@ -141,3 +141,78 @@ test.describe('matchPattern', () => {
     expect(matchPattern('*://*.youtube.com/*', 'https://www.reddit.com/')).toBe(false);
   });
 });
+
+// ── D22: the "every site" layer and site enablement under <all_urls> ───────
+test.describe('everywhere layer (D22)', () => {
+  const store = {};
+  const rulesets = { enabled: new Set() };
+  test.beforeEach(() => {
+    for (const k of Object.keys(store)) delete store[k];
+    rulesets.enabled = new Set();
+    globalThis.chrome.storage = { sync: { get: async () => ({ ...store }) } };
+    globalThis.chrome.declarativeNetRequest = {
+      updateEnabledRulesets: async ({ enableRulesetIds = [], disableRulesetIds = [] }) => {
+        for (const id of enableRulesetIds) rulesets.enabled.add(id);
+        for (const id of disableRulesetIds) rulesets.enabled.delete(id);
+      },
+    };
+  });
+  test.afterAll(() => {
+    delete globalThis.chrome.storage;
+    delete globalThis.chrome.declarativeNetRequest;
+  });
+
+  const { syncGlobal, packEnabled, QS_GLOBAL } = globalThis.QSBackground;
+  const ids = () => STATE.registered.map((r) => r.id).sort();
+
+  test('a broad <all_urls> grant alone does not switch any pack on', async () => {
+    STATE.grantedOrigins = ['<all_urls>'];
+    await syncRegisteredScripts();
+    expect(ids()).toEqual([]);
+  });
+
+  test('a site switched on under <all_urls> is registered via enabledSites', async () => {
+    STATE.grantedOrigins = ['<all_urls>'];
+    store.enabledSites = ['linkedin'];
+    await syncRegisteredScripts();
+    expect(ids()).toEqual(['linkedin']);
+  });
+
+  test('enabledSites without any grant never registers a pack', () => {
+    const yt = globalThis.QSBackground.QS_PACKS.find((p) => p.id === 'youtube');
+    expect(packEnabled(yt, new Set(), ['youtube'])).toBe(false);
+    expect(packEnabled(yt, new Set(['*://*.youtube.com/*']), [])).toBe(true);
+  });
+
+  test('nothing global is live without the <all_urls> grant, whatever the switches say', async () => {
+    store.global = { sponsored: true, ads: true, popups: true };
+    const live = await syncGlobal();
+    expect(live).toEqual({ isolated: false, popupGuard: false, ruleset: false });
+    expect(ids()).toEqual([]);
+    expect(rulesets.enabled.size).toBe(0);
+  });
+
+  test('each switch turns on exactly its own piece', async () => {
+    STATE.grantedOrigins = ['<all_urls>'];
+    store.global = { sponsored: true, ads: false, popups: false };
+    await syncGlobal();
+    expect(ids()).toEqual(['qs-global']);
+    expect(rulesets.enabled.has(QS_GLOBAL.ruleset)).toBe(false);
+
+    store.global = { sponsored: false, ads: true, popups: true };
+    await syncGlobal();
+    expect(ids()).toEqual(['qs-global', 'qs-popup-guard']);
+    expect(rulesets.enabled.has(QS_GLOBAL.ruleset)).toBe(true);
+    expect(STATE.registered.find((r) => r.id === 'qs-popup-guard').world).toBe('MAIN');
+  });
+
+  test('the master switch turns the whole layer off', async () => {
+    STATE.grantedOrigins = ['<all_urls>'];
+    store.global = { sponsored: true, ads: true, popups: true };
+    await syncGlobal();
+    store.masterEnabled = false;
+    await syncGlobal();
+    expect(ids()).toEqual([]);
+    expect(rulesets.enabled.size).toBe(0);
+  });
+});

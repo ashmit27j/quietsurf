@@ -37,14 +37,20 @@ chrome.runtime.onInstalled.addListener(async (details) => {
       sites: {},
       schedule: { enabled: false, rules: [] },
       peekUntil: 0,
+      global: { sponsored: false, ads: false, popups: false },
+      enabledSites: [],
     });
     chrome.runtime.openOptionsPage();
   }
   await syncRegisteredScripts();
+  // An extension update resets static rulesets to the manifest's
+  // `enabled: false`, so the ads switch has to be re-applied here too.
+  await syncGlobal();
 });
 
 chrome.runtime.onStartup.addListener(() => {
   syncRegisteredScripts();
+  syncGlobal();
 });
 
 // A grant or removal can come from the popup's "enable this site" flow, or
@@ -53,6 +59,7 @@ chrome.runtime.onStartup.addListener(() => {
 // the user doesn't have to manually refresh the page they were looking at.
 chrome.permissions.onAdded.addListener(async (perms) => {
   await syncRegisteredScripts();
+  await syncGlobal();
   for (const pack of QS_PACKS) {
     if ((perms.origins || []).some((o) => pack.matches.includes(o))) {
       await injectIntoActiveTab(pack.id);
@@ -62,6 +69,27 @@ chrome.permissions.onAdded.addListener(async (perms) => {
 
 chrome.permissions.onRemoved.addListener(() => {
   syncRegisteredScripts();
+  syncGlobal();
+});
+
+// The popup's "Everywhere" switches, the master switch, and a site switched
+// on under an existing <all_urls> grant (D22) all land here as storage writes
+// — no message passing, so this keeps working however the write was made.
+chrome.storage.onChanged.addListener(async (changes) => {
+  if (!changes.global && !changes.masterEnabled && !changes.enabledSites) return;
+  await syncRegisteredScripts();
+  const before = (changes.global && changes.global.oldValue) || {};
+  const live = await syncGlobal();
+  await injectGlobalIntoActiveTab({
+    isolated: live.isolated && !(before.sponsored || before.ads),
+    popupGuard: live.popupGuard && !before.popups,
+  });
+  if (changes.enabledSites) {
+    const was = changes.enabledSites.oldValue || [];
+    for (const id of changes.enabledSites.newValue || []) {
+      if (!was.includes(id)) await injectIntoActiveTab(id);
+    }
+  }
 });
 
 chrome.commands.onCommand.addListener(async (command) => {

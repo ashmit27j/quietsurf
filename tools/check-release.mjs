@@ -22,12 +22,15 @@ const check = (cond, msg, level = 'fail') =>
 // registration costs, see background/pack-scripts.js; activeTab is what the
 // popup needs to see which site a tab is on before any host permission is
 // granted). See DECISIONS.md D16 (supersedes D5's single-permission-set
-// framing, kept for the "why so few" reasoning).
+// framing, kept for the "why so few" reasoning). D22 adds
+// declarativeNetRequestWithHostAccess for the opt-in "Ads" switch — the
+// WithHostAccess flavour carries no install-time warning, and only acts where
+// a host grant (the opt-in <all_urls>) exists.
 const manifest = JSON.parse(readFileSync(join(root, 'src/manifest.json'), 'utf8'));
 check(manifest.manifest_version === 3, 'manifest_version is 3');
 check(
-  JSON.stringify(manifest.permissions) === JSON.stringify(['storage', 'scripting', 'activeTab']),
-  `permissions are exactly ["storage","scripting","activeTab"] (found ${JSON.stringify(manifest.permissions)}) — see DECISIONS.md D16`
+  JSON.stringify(manifest.permissions) === JSON.stringify(['storage', 'scripting', 'activeTab', 'declarativeNetRequestWithHostAccess']),
+  `permissions are exactly ["storage","scripting","activeTab","declarativeNetRequestWithHostAccess"] (found ${JSON.stringify(manifest.permissions)}) — see DECISIONS.md D16, D22`
 );
 check(
   Array.isArray(manifest.host_permissions) && manifest.host_permissions.length === 0,
